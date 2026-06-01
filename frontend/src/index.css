@@ -1,0 +1,13 @@
+/* index.css — reset global */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #0d0f13;
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a2f3d; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #363d52; }
+* { scrollbar-width: thin; scrollbar-color: #2a2f3d transparent; }
