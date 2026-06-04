@@ -92,23 +92,39 @@ export default class Interpreter {
 
         return this.currentScope
             .getVariable(
-                node.name
+                node.name ?? node.identifier?.name
             );
 
     }
 
     VariableDeclaration(node) {
 
+        const name =
+            node.name ??
+            node.identifier?.name;
+
         const value =
             this.execute(
                 node.value
             );
 
-        this.currentScope
-            .defineVariable(
-                node.name,
-                value
-            );
+        try {
+
+            this.currentScope
+                .defineVariable(
+                    name,
+                    value
+                );
+
+        } catch {
+
+            this.currentScope
+                .assignVariable(
+                    name,
+                    value
+                );
+
+        }
 
     }
 
@@ -121,7 +137,7 @@ export default class Interpreter {
 
         this.currentScope
             .assignVariable(
-                node.name,
+                node.name ?? node.identifier?.name,
                 value
             );
 
@@ -143,6 +159,19 @@ export default class Interpreter {
             node.operator
         ) {
 
+            case "MODULO":
+
+                if (right === 0) {
+                    throw new Error(
+                        "Error de ejecución: módulo por cero"
+                    );
+                }
+
+                return left % right;
+
+            case "POWER":
+                return left ** right;
+
             case "PLUS":
                 return left + right;
 
@@ -153,6 +182,13 @@ export default class Interpreter {
                 return left * right;
 
             case "DIVIDE":
+
+                if (right === 0) {
+                    throw new Error(
+                        "Error de ejecución: división por cero"
+                    );
+                }
+
                 return left / right;
 
             case "AND":
@@ -225,10 +261,15 @@ export default class Interpreter {
                 node.body
             );
 
+        } else if (node.elseBody) {
+
+            this.execute(
+                node.elseBody
+            );
+
         }
 
     }
-
     Block(node) {
 
         for (
@@ -266,7 +307,7 @@ export default class Interpreter {
 
         this.currentScope
             .defineFunction(
-                node.name,
+                node.name ?? node.identifier?.name,
                 node
             );
 
@@ -286,12 +327,49 @@ export default class Interpreter {
     }
     FunctionCall(node) {
 
-        const fn =
+        const builtin = {
+            sin: Math.sin,
+            cos: Math.cos,
+            tan: Math.tan,
+            sqrt: Math.sqrt,
+            log: Math.log,
+            abs: Math.abs,
+            floor: Math.floor,
+            ceil: Math.ceil
+        };
 
-            this.currentScope
-                .getFunction(
-                    node.name
+        const name =
+            node.name ?? node.identifier?.name;
+
+        if (builtin[name]) {
+
+            const args =
+                node.arguments.map(
+                    arg => this.execute(arg)
                 );
+
+            return builtin[name](...args);
+        }
+
+        const fn =
+            this.currentScope.getFunction(name);
+
+        if (!fn) {
+
+            throw new Error(
+                `La función '${name}' no existe`
+            );
+        }
+
+        if (
+            node.arguments.length !==
+            fn.parameters.length
+        ) {
+
+            throw new Error(
+                `La función '${name}' esperaba ${fn.parameters.length} argumentos y recibió ${node.arguments.length}`
+            );
+        }
 
         const localScope =
             new RuntimeScope(

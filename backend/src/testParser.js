@@ -2,7 +2,9 @@ import Lexer from "./lexer/Lexer.js";
 import Parser from "./parser/Parser.js";
 
 const code = `
-let x = -10;
+let i = 1;
+
+i = i + 1;
 `;
 
 const lexer = new Lexer(code);

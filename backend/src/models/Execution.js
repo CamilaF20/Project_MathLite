@@ -7,7 +7,11 @@ const ExecutionSchema =
 
         output: [String],
 
-        diagnostics: [String],
+        lexicalErrors: [String],
+
+        syntaxErrors: [String],
+
+        semanticErrors: [String],
 
         createdAt: {
 

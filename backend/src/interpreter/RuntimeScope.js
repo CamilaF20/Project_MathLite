@@ -12,10 +12,15 @@ export default class RuntimeScope {
 
     defineVariable(name, value) {
 
-        this.variables.set(
-            name,
-            value
-        );
+        if (this.variables.has(name)) {
+
+            throw new Error(
+                `Variable '${name}' redeclarada`
+            );
+
+        }
+
+        this.variables.set(name, value);
 
     }
 

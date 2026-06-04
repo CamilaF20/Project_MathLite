@@ -365,9 +365,23 @@ export default class Parser {
         const body =
             this.block();
 
+        let elseBody = null;
+
+        if (
+            this.currentToken().type === TokenType.ELSE
+        ) {
+
+            this.eat(TokenType.ELSE);
+
+            elseBody =
+                this.block();
+
+        }
+
         return new IfNode(
             condition,
-            body
+            body,
+            elseBody
         );
 
     }

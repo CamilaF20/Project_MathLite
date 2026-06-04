@@ -1,19 +1,23 @@
 export default function OutputPanel({
-    output
+  output
 }) {
 
-    return (
+  return (
 
-        <div>
+    <div className="output-panel">
 
-            <h3>Salida</h3>
+      <h2>Salida</h2>
 
-            <pre>
-                {output.join("\n")}
-            </pre>
+      <pre>
 
-        </div>
+        {
+          output.join("\n")
+        }
 
-    );
+      </pre>
+
+    </div>
+
+  );
 
 }

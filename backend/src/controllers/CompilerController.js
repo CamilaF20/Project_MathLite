@@ -31,44 +31,106 @@ export async function execute(
 
         // PARSER
 
-        const parser =
-            new Parser(tokens);
+        let ast = null;
 
-        const ast =
-            parser.parse();
+        let syntaxErrors = [];
+
+        try {
+
+            const parser =
+                new Parser(tokens);
+
+            ast =
+                parser.parse();
+
+        } catch (error) {
+
+            syntaxErrors.push({
+                line: error.token?.line || 0,
+                message: error.message
+            });
+
+        }
+
+        if (syntaxErrors.length > 0) {
+
+            ast = null;
+
+            return res.json({
+                success: true,
+                output: [],
+                lexicalErrors,
+                syntaxErrors,
+                semanticErrors: [],
+                runtimeErrors: [],
+                ast: null,
+                trace: []
+            });
+
+        }
 
         // SEMÁNTICO
 
-        const semantic =
-            new SemanticAnalyzer();
+        const semantic = new SemanticAnalyzer();
 
         semantic.analyze(ast);
 
-        const semanticErrors =
-            semantic.errors;
+        const semanticErrors = semantic.errors;
+        
+        console.log(
+            "SEMANTIC ERRORS:",
+            semanticErrors
+        );
+
+        
+        if (semanticErrors.length > 0) {
+
+            ast = null;
+
+            await Execution.create({
+                code,
+                output: [],
+                lexicalErrors:
+                    lexicalErrors.map(e => e.message),
+                syntaxErrors:
+                    syntaxErrors.map(e => e.message),
+                semanticErrors
+            });
+
+            return res.json({
+                success: true,
+                output: [],
+                lexicalErrors,
+                syntaxErrors,
+                semanticErrors,
+                runtimeErrors: [],
+                ast: null,
+                trace: []
+            });
+
+        }
+
+        console.log(
+            "ENTRANDO AL INTERPRETER"
+        );
 
         // INTERPRETER
 
         let output = [];
 
-        const originalLog =
-            console.log;
+        let runtimeErrors = [];
 
-        console.log = (...args) => {
+        const interpreter = new Interpreter();
 
-            output.push(
-                args.join(" ")
-            );
+        try {
+            interpreter.execute(ast);
+        } catch (error) {
+            runtimeErrors.push({
+                message: error.message
+            });
+        }
 
-        };
-
-        const interpreter =
-            new Interpreter();
-
-        interpreter.execute(ast);
-
-        console.log =
-            originalLog;
+        console.log = originalLog;
 
         // GUARDAR EN MONGO
 
@@ -78,14 +140,19 @@ export async function execute(
 
             output,
 
-            diagnostics: [
+            lexicalErrors:
 
-                ...lexicalErrors.map(
+                lexicalErrors.map(
                     e => e.message
                 ),
 
-                ...semanticErrors
-            ]
+            syntaxErrors:
+
+                syntaxErrors.map(
+                    e => e.message
+                ),
+
+            semanticErrors
 
         });
 
@@ -97,13 +164,21 @@ export async function execute(
 
             lexicalErrors,
 
+            syntaxErrors,
+
             semanticErrors,
 
-            ast
+            runtimeErrors,
+
+            ast,
+
+            trace:
+                interpreter.getTrace()
 
         });
-
     } catch(error) {
+
+        console.error(error.stack || error);
 
         res.status(500).json({
 

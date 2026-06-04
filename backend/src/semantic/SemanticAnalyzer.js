@@ -4,31 +4,25 @@ export default class SemanticAnalyzer {
 
     constructor() {
 
-        this.globalScope =
-            new SymbolTable();
+        this.globalScope = new SymbolTable();
 
-        this.currentScope =
-            this.globalScope;
+        this.currentScope = this.globalScope;
 
         this.errors = [];
 
-        this.insideFunction =
-            false;
+        this.insideFunction = false;
 
     }
+
     analyze(node) {
 
         if (!node) return;
 
-        const method =
-            this[node.type];
+        const method = this[node.type];
 
         if (method) {
 
-            return method.call(
-                this,
-                node
-            );
+            return method.call(this, node);
 
         }
 
@@ -36,56 +30,47 @@ export default class SemanticAnalyzer {
 
     Program(node) {
 
-        for (
-            const statement
-            of node.statements
-        ) {
+        for (const stmt of node.statements) {
 
-            this.analyze(
-                statement
-            );
+            if (stmt.type === "FunctionDeclaration") {
+
+                this.registerFunction(stmt);
+
+            }
+
+        }
+
+        for (const stmt of node.statements) {
+
+            this.analyze(stmt);
 
         }
 
     }
 
     VariableDeclaration(node) {
-
-        const valueType =
-            this.analyze(
-                node.value
+        const existing =
+            this.currentScope.lookupVariable(
+                variableName
             );
 
-        try {
+        if (existing) {
 
-            this.currentScope
-                .defineVariable(
-                    node.name,
-                    valueType
-                );
-
-        } catch(error) {
-
-            this.errors.push(
-                error.message
-            );
+            return valueType;
 
         }
-
     }
-
     Identifier(node) {
 
         const variableType =
-
             this.currentScope.lookupVariable(
-                node.name
+                node.name ?? node.identifier?.name
             );
 
         if (!variableType) {
 
             this.errors.push(
-                `Variable '${node.name}' no declarada`
+                `Variable '${node.name ?? node.identifier?.name}' no declarada`
             );
 
             return "ERROR";
@@ -98,17 +83,9 @@ export default class SemanticAnalyzer {
 
     Number(node) {
 
-        if (
-            Number.isInteger(
-                node.value
-            )
-        ) {
-
-            return "INT";
-
-        }
-
-        return "REAL";
+        return Number.isInteger(node.value)
+            ? "INT"
+            : "REAL";
 
     }
 
@@ -127,110 +104,146 @@ export default class SemanticAnalyzer {
     BinaryExpression(node) {
 
         const leftType =
-
-            this.analyze(
-                node.left
-            );
+            this.analyze(node.left);
 
         const rightType =
+            this.analyze(node.right);
 
-            this.analyze(
-                node.right
-            );
+        const arithmeticOperators = [
+            "PLUS",
+            "MINUS",
+            "MULTIPLY",
+            "DIVIDE",
+            "MODULO",
+            "POWER"
+        ];
 
         if (
-
-            leftType === "STRING" ||
-
-            rightType === "STRING"
-
+            arithmeticOperators.includes(
+                node.operator
+            )
         ) {
 
-            this.errors.push(
+            if (
+                leftType === "STRING" ||
+                rightType === "STRING"
+            ) {
 
-                "Operación inválida entre String y número"
+                this.errors.push(
+                    "Operación inválida entre String y número"
+                );
 
-            );
+                return "ERROR";
 
-            return "ERROR";
+            }
+
+            if (
+                leftType === "REAL" ||
+                rightType === "REAL"
+            ) {
+
+                return "REAL";
+
+            }
+
+            return "INT";
 
         }
 
         if (
-
-            leftType === "REAL" ||
-
-            rightType === "REAL"
-
+            node.operator === "AND" ||
+            node.operator === "OR"
         ) {
 
-            return "REAL";
+            if (
+                leftType !== "BOOL" ||
+                rightType !== "BOOL"
+            ) {
+
+                this.errors.push(
+                    "Operación lógica requiere booleanos"
+                );
+
+            }
+
+            return "BOOL";
 
         }
 
-        return "INT";
+        return "BOOL";
 
     }
 
     FunctionDeclaration(node) {
 
-        this.currentScope
-            .defineFunction(
-                node.name,
-                node.parameters,
-                "UNKNOWN"
-            );
-
         const previousScope =
             this.currentScope;
 
         this.currentScope =
-            new SymbolTable(
-                previousScope
+            new SymbolTable(previousScope);
+
+        this.insideFunction = true;
+
+        for (const parameter of node.parameters) {
+
+            this.currentScope.defineVariable(
+                parameter,
+                "UNKNOWN"
             );
-
-        this.insideFunction =
-            true;
-
-        for (
-            const parameter
-            of node.parameters
-        ) {
-
-            this.currentScope
-                .defineVariable(
-                    parameter,
-                    "UNKNOWN"
-                );
 
         }
 
-        this.analyze(
-            node.body
-        );
+        this.analyze(node.body);
 
         this.currentScope =
             previousScope;
 
-        this.insideFunction =
-            false;
+        this.insideFunction = false;
 
     }
+
     FunctionCall(node) {
 
+        const builtinFunctions = [
+            "sin",
+            "cos",
+            "tan",
+            "sqrt",
+            "log",
+            "abs",
+            "floor",
+            "ceil"
+        ];
+
+        if (
+            builtinFunctions.includes(
+                node.name ?? node.identifier?.name
+            )
+        ) {
+
+            for (const arg of node.arguments) {
+
+                this.analyze(arg);
+
+            }
+
+            return "REAL";
+
+        }
+
         const fn =
-            this.currentScope
-                .lookupFunction(
-                    node.name
-                );
+            this.currentScope.lookupFunction(
+                node.name ?? node.identifier?.name
+            );
 
         if (!fn) {
 
             this.errors.push(
-                `La función '${node.name}' no existe`
+                `La función '${node.name ?? node.identifier?.name}' no existe`
             );
 
             return "ERROR";
+
         }
 
         if (
@@ -239,15 +252,12 @@ export default class SemanticAnalyzer {
         ) {
 
             this.errors.push(
-                `Cantidad incorrecta de argumentos en '${node.name}'`
+                `Cantidad incorrecta de argumentos en '${node.name ?? node.identifier?.name}'`
             );
 
         }
 
-        for (
-            const arg
-            of node.arguments
-        ) {
+        for (const arg of node.arguments) {
 
             this.analyze(arg);
 
@@ -256,8 +266,8 @@ export default class SemanticAnalyzer {
         return fn.returnType;
 
     }
-    
-   Return(node) {
+
+    Return(node) {
 
         if (!this.insideFunction) {
 
@@ -279,16 +289,20 @@ export default class SemanticAnalyzer {
 
     Block(node) {
 
-        for (
-            const statement
-            of node.statements
-        ) {
+        const previousScope =
+            this.currentScope;
 
-            this.analyze(
-                statement
-            );
+        this.currentScope =
+            new SymbolTable(previousScope);
+
+        for (const statement of node.statements) {
+
+            this.analyze(statement);
 
         }
+
+        this.currentScope =
+            previousScope;
 
     }
 
@@ -299,22 +313,18 @@ export default class SemanticAnalyzer {
         );
 
     }
+
     Assignment(node) {
 
         const variableType =
-
-            this.currentScope
-                .lookupVariable(
-                    node.name
-                );
+            this.currentScope.lookupVariable(
+                node.name ?? node.identifier?.name
+            );
 
         if (!variableType) {
 
             this.errors.push(
-
-                `Variable '${node.name}'
-                no declarada`
-
+                `Variable '${node.name ?? node.identifier?.name}' no declarada`
             );
 
             return;
@@ -322,35 +332,27 @@ export default class SemanticAnalyzer {
         }
 
         const valueType =
-
-            this.analyze(
-                node.value
-            );
+            this.analyze(node.value);
 
         if (
-
+            variableType !== "UNKNOWN" &&
+            valueType !== "UNKNOWN" &&
             variableType !== valueType
-
         ) {
 
             this.errors.push(
-
-                `Tipos incompatibles en asignación`
-
+                "Tipos incompatibles en asignación"
             );
 
         }
-    }    
-    
+
+    }
+
     ComparisonExpression(node) {
 
-        this.analyze(
-            node.left
-        );
+        this.analyze(node.left);
 
-        this.analyze(
-            node.right
-        );
+        this.analyze(node.right);
 
         return "BOOL";
 
@@ -367,9 +369,7 @@ export default class SemanticAnalyzer {
     If(node) {
 
         const conditionType =
-            this.analyze(
-                node.condition
-            );
+            this.analyze(node.condition);
 
         if (
             conditionType !== "BOOL"
@@ -381,18 +381,22 @@ export default class SemanticAnalyzer {
 
         }
 
-        this.analyze(
-            node.body
-        );
+        this.analyze(node.body);
+
+        if (node.elseBody) {
+
+            this.analyze(
+                node.elseBody
+            );
+
+        }
 
     }
 
     While(node) {
 
         const conditionType =
-            this.analyze(
-                node.condition
-            );
+            this.analyze(node.condition);
 
         if (
             conditionType !== "BOOL"
@@ -409,4 +413,5 @@ export default class SemanticAnalyzer {
         );
 
     }
+
 }
